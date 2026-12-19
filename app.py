@@ -77,6 +77,10 @@ def error_metrics(actual: np.ndarray, pred: np.ndarray) -> tuple[float, float, f
     return mae, rmse, mape
 
 
+def wape(actual: np.ndarray, pred: np.ndarray) -> float:
+    return float(np.sum(np.abs(actual - pred)) / np.sum(actual) * 100)
+
+
 st.set_page_config(page_title="Fiasconaro - Domanda e Scorte", layout="wide")
 st.title("Fiasconaro S.r.l. - Domanda e Scorte")
 
@@ -125,23 +129,36 @@ for name, (fit_vals, fut_vals) in results.items():
 fig.update_layout(height=420, hovermode="x unified", xaxis_title="Mese", yaxis_title="Unita")
 st.plotly_chart(fig, use_container_width=True)
 
+TEST = 12  # ultimo anno tenuto fuori dalla stima
+train, test = series[:-TEST], series[-TEST:]
+
 rows = []
-for name, (fit_vals, fut_vals) in results.items():
-    mae, rmse, mape = error_metrics(series, fit_vals)
+errori_test = {}
+for name in results:
+    if name == "SMA-3":
+        _, pred = sma_forecast(train, 3, TEST)
+    elif name == "SES":
+        _, pred = ses_forecast(train, 0.35, TEST)
+    else:
+        _, pred = hw_forecast(train, TEST)
+    errori_test[name] = test - pred
     rows.append({
         "Modello": name,
-        "MAE": round(mae, 1),
-        "RMSE": round(rmse, 1),
-        "MAPE %": round(mape, 1),
-        "Media +6m": round(float(np.mean(fut_vals)), 1),
+        "MAE (pezzi)": round(float(np.mean(np.abs(test - pred))), 1),
+        "WAPE %": round(wape(test, pred), 1),
+        "Media +6m": round(float(np.mean(results[name][1])), 1),
     })
-st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+tabella = pd.DataFrame(rows).sort_values("WAPE %")
+st.dataframe(tabella, use_container_width=True, hide_index=True)
+migliore = tabella.iloc[0]["Modello"]
+st.caption(f"Errori misurati sull'ultimo anno, escluso dalla stima. Metodo migliore: {migliore}")
 
-ref_name = methods[0]
+ref_name = migliore
 ref_future_mean = float(np.mean(results[ref_name][1]))
 z = Z_SCORES[service_lvl]
 
-safety_stock = z * float(np.std(series)) * np.sqrt(lead_time)
+sigma_errore = float(np.std(errori_test[ref_name]))
+safety_stock = z * sigma_errore * np.sqrt(lead_time)
 cycle_stock = 0.5 * ref_future_mean * lot_months
 seasonal_stock = float(np.mean(np.maximum(0.0, series - np.mean(series))))
 rop = ref_future_mean * lead_time + safety_stock
