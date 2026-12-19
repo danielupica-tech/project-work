@@ -12,7 +12,7 @@ LABELS = {
     "panettone_tradizionale_1kg": "Panettone Tradizionale 1 kg",
     "colomba_artigianale_1kg": "Colomba Artigianale 1 kg",
     "creme_spalmabili": "Creme Spalmabili",
-    "panettone_latta_dg_1kg": "Panettone Latta D&G 1 kg",
+    "confetture_360g": "Confetture 360 g",
 }
 
 Z_SCORES = {0.85: 1.04, 0.90: 1.28, 0.95: 1.65, 0.99: 2.33}
